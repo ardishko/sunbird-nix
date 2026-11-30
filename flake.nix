@@ -17,7 +17,9 @@
       packages.${system} = rec {
         phoenix = pkgs.callPackage ./packages/phoenix.nix { inherit sources; };
         sunbird-loader = pkgs.callPackage ./packages/sunbird-loader.nix { inherit sources; };
-        sunbird-overlay-lock = pkgs.callPackage ./packages/sunbird-overlay-lock.nix { };
+        phoenix-overlay-toggler = pkgs.callPackage ./packages/phoenix-overlay-toggler.nix {
+          inherit sources;
+        };
         sunbird = pkgs.callPackage ./packages/sunbird.nix { inherit phoenix sunbird-loader; };
         sunbird-mutable = sunbird.override { loaderMode = "mutable"; };
         default = sunbird;
@@ -42,18 +44,18 @@
         inherit (self.packages.${system})
           phoenix
           sunbird-loader
-          sunbird-overlay-lock
+          phoenix-overlay-toggler
           sunbird
           sunbird-mutable
           ;
       };
 
       nixosModules.default = import ./nix/nixos/sunbird.nix {
-        inherit (self.packages.${system}) sunbird sunbird-overlay-lock;
+        inherit (self.packages.${system}) sunbird phoenix-overlay-toggler;
       };
 
       homeManagerModules.default = import ./nix/home-manager/sunbird.nix {
-        inherit (self.packages.${system}) sunbird sunbird-overlay-lock;
+        inherit (self.packages.${system}) sunbird phoenix-overlay-toggler;
       };
       homeModules.default = self.homeManagerModules.default; # newer HM naming
 

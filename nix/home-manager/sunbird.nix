@@ -1,4 +1,4 @@
-{ sunbird, sunbird-overlay-lock }:
+{ sunbird, phoenix-overlay-toggler }:
 { config, lib, ... }:
 let
   cfg = config.programs.sunbird;
@@ -21,12 +21,12 @@ in
       '';
     };
     overlayLock = {
-      enable = lib.mkEnableOption "sunbird-overlay-lock, for compositors without global shortcuts: the command to bind to keys, and a user service that keeps it connected to the client";
+      enable = lib.mkEnableOption "phoenix-overlay-toggler, for compositors without global shortcuts: the command to bind to keys, and a user service that keeps it connected to the client";
       package = lib.mkOption {
         type = lib.types.package;
-        default = sunbird-overlay-lock;
-        defaultText = lib.literalExpression "inputs.phoenix.packages.x86_64-linux.sunbird-overlay-lock";
-        description = "sunbird-overlay-lock package to install and run.";
+        default = phoenix-overlay-toggler;
+        defaultText = lib.literalExpression "inputs.phoenix.packages.x86_64-linux.phoenix-overlay-toggler";
+        description = "phoenix-overlay-toggler package to install and run.";
       };
     };
   };
@@ -51,7 +51,7 @@ in
     })
     (lib.mkIf cfg.overlayLock.enable {
       home.packages = [ cfg.overlayLock.package ];
-      systemd.user.services.sunbird-overlay-lock = {
+      systemd.user.services.phoenix-overlay-toggler = {
         Unit = {
           Description = "Overlay lock/unlock for Sunbird key bindings";
           PartOf = [ "graphical-session.target" ];

@@ -1,8 +1,9 @@
 name: update sources
 
 # Checks sunbird.tools and assets.sunbird.tools for a new Phoenix build or
-# loader, verifies the hashes by fetching through Nix, and opens a PR that
-# changes sources.json only. No binaries are committed or uploaded.
+# loader, and GitHub for a new phoenix-overlay-toggler release, verifies the
+# hashes by fetching through Nix, and opens a PR that changes sources.json only.
+# No binaries are committed or uploaded.
 
 on:
   schedule:
@@ -41,9 +42,12 @@ jobs:
           if [ "$out" = unchanged ]; then
             echo changed=false >>"$GITHUB_OUTPUT"
           else
-            echo changed=true >>"$GITHUB_OUTPUT"
-            echo "phoenix=$(jq -r .phoenix.version sources.json)" >>"$GITHUB_OUTPUT"
-            echo "loader=$(jq -r .loader.version sources.json)" >>"$GITHUB_OUTPUT"
+            {
+              echo changed=true
+              echo "phoenix=$(jq -r .phoenix.version sources.json)"
+              echo "loader=$(jq -r .loader.version sources.json)"
+              echo "toggler=$(jq -r .toggler.version sources.json)"
+            } >>"$GITHUB_OUTPUT"
           fi
 
       # Fetching through Nix checks the files against the new hashes. The
@@ -51,7 +55,7 @@ jobs:
       - name: Verify
         if: steps.update.outputs.changed == 'true'
         run: |
-          nix build --no-link .#sunbird-loader
+          nix build --no-link .#sunbird-loader .#phoenix-overlay-toggler
           if [ "$(git show HEAD:sources.json | jq -c .phoenix)" != "$(jq -c .phoenix sources.json)" ]; then
             nix build --no-link .#phoenix.src
           fi
@@ -63,10 +67,10 @@ jobs:
         with:
           branch: update/sources
           delete-branch: true
-          commit-message: "sources: phoenix ${{ steps.update.outputs.phoenix }}, loader ${{ steps.update.outputs.loader }}"
-          title: "sources: phoenix ${{ steps.update.outputs.phoenix }}, loader ${{ steps.update.outputs.loader }}"
+          commit-message: "sources: phoenix ${{ steps.update.outputs.phoenix }}, loader ${{ steps.update.outputs.loader }}, toggler ${{ steps.update.outputs.toggler }}"
+          title: "sources: phoenix ${{ steps.update.outputs.phoenix }}, loader ${{ steps.update.outputs.loader }}, toggler ${{ steps.update.outputs.toggler }}"
           body: |
-            Automated bump from sunbird.tools.
+            Automated bump from sunbird.tools and the phoenix-overlay-toggler releases.
 
             ```
             ${{ steps.update.outputs.summary }}
@@ -74,4 +78,5 @@ jobs:
 
             - Phoenix hash is the one listed on sunbird.tools; Nix verified the mirror's file against it.
             - Loader hash is trust-on-first-use (Sunbird publishes none).
+            - Toggler hash is Nix's own, computed from the release's binary.
           add-paths: sources.json

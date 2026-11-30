@@ -9,6 +9,9 @@
 # Loader:  built from source. assets.sunbird.tools/version.json names the release
 #          as <UTC date>-<short commit>; that commit is pinned, so the pin never
 #          breaks when upstream pushes again.
+# Toggler: the latest release of phoenix-overlay-toggler, whose CI attaches a
+#          static binary; Nix installs it as is. Downloaded here only to hash a
+#          new release.
 #
 # Exit code 0 with "unchanged" on stdout means there was nothing to do.
 set -euo pipefail
@@ -101,13 +104,29 @@ if [ -n "$sunhook_rev" ]; then
   fi
 fi
 
+# --- phoenix-overlay-toggler (static binary from its releases) ----------------
+toggler_repo=${TOGGLER_REPO:-https://github.com/ardishko/phoenix-overlay-toggler}
+# releases/latest redirects to the newest release's tag (no API rate limit).
+tag=$(curl -fsSI --proto =https "$toggler_repo/releases/latest" | tr -d '\r' |
+  sed -n 's#^location: .*/releases/tag/##Ip')
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected phoenix-overlay-toggler release: '$tag'" >&2; exit 1; }
+toggler_ver=${tag#v}
+toggler_url=$toggler_repo/releases/download/$tag/phoenix-overlay-toggler-x86_64-linux
+if [ "$toggler_ver" = "$(jq -r '.toggler.version // empty' sources.json)" ]; then
+  toggler_hash=$(jq -r .toggler.hash sources.json)
+else
+  toggler_hash=$(nix store prefetch-file --json "$toggler_url" | jq -r .hash)
+fi
+
 new=$(jq -n \
   --arg pv "$build" --arg pu "$url" --arg ph "$phoenix_hash" \
   --arg lv "$loader_ver" --arg lr "$rev" --arg lh "$src_hash" --arg lc "$cargo_hash" \
   --arg ls "$site_ver" --arg sr "$sunhook_rev" --arg sh "$sunhook_hash" \
+  --arg tv "$toggler_ver" --arg tu "$toggler_url" --arg th "$toggler_hash" \
   '{phoenix: {version: $pv, url: $pu, hash: $ph}, loader: ({version: $lv, rev: $lr, hash: $lh, cargoHash: $lc}
     + (if $ls != $lv then {site: $ls} else {} end)
-    + (if $sr != "" then {sunhook: {rev: $sr, hash: $sh}} else {} end))}')
+    + (if $sr != "" then {sunhook: {rev: $sr, hash: $sh}} else {} end)),
+    toggler: {version: $tv, url: $tu, hash: $th}}')
 
 if [ "$new" = "$(jq . sources.json)" ]; then
   echo unchanged
@@ -117,3 +136,4 @@ fi
 printf '%s\n' "$new" >sources.json
 echo "phoenix: $build ($phoenix_hash)"
 echo "loader:  $loader_ver ($rev)"
+echo "toggler: $toggler_ver"

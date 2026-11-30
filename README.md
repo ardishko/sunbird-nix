@@ -1,6 +1,6 @@
 # phoenix-flake
 
-Phoenix (desktop build 2233, AppImage) wrapped with `appimageTools`, plus the Sunbird loader preloaded the same way upstream's `sunbird-linux.sh` does it. The AppImage itself is never modified.
+Phoenix (the desktop AppImage) wrapped with `appimageTools`, plus the Sunbird loader preloaded the same way upstream's `sunbird-linux.sh` does it. The AppImage itself is never modified.
 
 ## What does this flake contain?
 
@@ -8,8 +8,8 @@ Phoenix (desktop build 2233, AppImage) wrapped with `appimageTools`, plus the Su
 | --- | --- |
 | `packages.phoenix` | Plain client, `bin/phoenix` |
 | `packages.sunbird-loader` | `libphoenix.so`, built from source at a pinned commit |
-| `packages.sunbird-overlay-lock` | `bin/sunbird-overlay-lock`, overlay lock/unlock for key bindings (see below), built from `packages/sunbird-overlay-lock` |
-| `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, `bin/sunbird-overlay-lock`, two desktop entries, loader from the store |
+| `packages.phoenix-overlay-toggler` | `bin/phoenix-overlay-toggler`, overlay lock/unlock for key bindings (see below), prebuilt static binary from [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler) |
+| `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, two desktop entries, loader from the store |
 | `packages.sunbird-mutable` | Same, but self-updates the loader into `$XDG_DATA_HOME/sunbird` like upstream, store copy as offline fallback |
 | `nixosModules.default` | `programs.sunbird.enable` / `.package`, `programs.sunbird.overlayLock.enable` / `.package` |
 | `homeManagerModules.default` | Same for Home Manager, plus `programs.sunbird.defaultLinkHandler` |
@@ -27,7 +27,7 @@ imports = [ inputs.phoenix.nixosModules.default ];
 programs.sunbird = {
   enable = true;
   # package = inputs.phoenix.packages.x86_64-linux.sunbird-mutable;
-  # overlayLock = true; # if your wayland compositor doesnt have the global shortcuts portal 
+  # overlayLock.enable = true; # if your wayland compositor doesnt have the global shortcuts portal 
   };
 ```
 
@@ -37,7 +37,7 @@ imports = [ inputs.phoenix.homeManagerModules.default ];
 programs.sunbird = {
   enable = true;
   # defaultLinkHandler = true;  # needs xdg.mimeApps.enable = true
-  # overlayLock = true; # if your wayland compositor doesnt have the global shortcuts portal 
+  # overlayLock.enable = true; # if your wayland compositor doesnt have the global shortcuts portal 
   };
 ```
 
@@ -69,27 +69,31 @@ If flakes aren't enabled on your system, add `--extra-experimental-features 'nix
 If your compositor has no global-shortcuts portal, bind these commands to keys in your compositor/window manager's config instead:
 
 ```
-sunbird-overlay-lock toggle
+phoenix-overlay-toggler toggle
 ```
 
-(This requires you also have `programs.sunbird.enable = true` and `programs.sunbird.overlayLock = true` set)
+(This requires you to set `programs.sunbird.overlayLock.enable = true`, which installs the command and keeps it connected in the background. Without the modules, add `packages.phoenix-overlay-toggler` yourself.)
 
-Keep in mind that this feature relies on the `sunbird-overlay-lock` project, seperate from this repository.
+Keep in mind that this feature relies on the [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler) project, separate from this repository.
 
 
 ## Updating (for fork maintainers)
 
-Nothing binary lives in this repo. `sources.json` holds URLs, a commit and hashes; at build time Nix downloads the AppImage and builds the loader from source.
+Nothing binary lives in this repo. `sources.json` holds URLs, a commit and hashes; at build time Nix downloads the AppImage and the toggler's release binary, and builds the loader from source.
 
 ```sh
-./update.sh   # scrapes sunbird.tools + version.json, rewrite sources.json if anything changed
+./update.sh   # scrapes sunbird.tools + version.json, checks the toggler's latest release, rewrites sources.json if anything changed
 ```
 
 - Phoenix: build number, URL and SHA-256 come from the sunbird.tools page. The file itself comes from a separate mirror, so Nix checks one source against the other.
 
 - Loader: built from source. `version.json` names each release as `<UTC date>-<short commit>`; the script pins that commit plus the source and dependency hashes. A commit never changes, so the pin keeps building after upstream releases again.
 
-- `.github/workflows/update.yml` runs this every 2 hours, verifies by fetching through Nix, and opens a PR touching only `sources.json`.
+- Toggler: the latest release of [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler). Its CI builds a static binary for each release, and Nix installs that as is, so nothing gets compiled.
+
+- `.github/workflows/update.yml` runs this every 30 minutes, verifies by fetching through Nix, and opens a PR touching only `sources.json`.
+
+- `tests/fake-appimage.nix` stands in for the AppImage, so you can check the sandbox environment and the preload without downloading the real one.
 
 ## How the preload works
 
@@ -116,8 +120,7 @@ For the client itself, it adds libva (hardware video decoding) and PipeWire (scr
 
 ## Known limits
 
-- A new upstream release only reaches you after `update.sh` (or the bot's PR) pins it; until then you keep the previous, still-building version.
-- Upstream's launcher kills an already running Phoenix that was started without Sunbird. This one does not: quit the plain client first.
-- In-app "Apply Updates" in Sunbird cannot replace the store copy in `pinned` mode. Use `sunbird-mutable` if you want that.
-- The client registers itself as the link handler on every launch, writing its own URL-handler entry into `~/.local/share/applications` that points at its bare binary (no sandbox, no loader) and resetting `mimeapps.list`. Both modules put their own file at that path, which makes the client leave it alone. With just the package, add the `xdg.dataFile` lines shown under Use.
-- `tests/fake-appimage.nix` is a stand-in AppRun used to check the env and preload path without the real AppImage.
+- New Phoenix builds and Sunbird releases only reach you once `update.sh` (or the bot's PR) picks them up. Until then you stay on the previous version, which keeps working.
+- Upstream's launcher closes a Phoenix that's already running without Sunbird. This one doesn't, so quit the plain client first.
+- "Apply Updates" inside Sunbird can't update the loader in the `sunbird` package, since it lives in the read-only Nix store. Use `sunbird-mutable` if you want that.
+- Every time it starts, the client tries to make itself the handler for `discord://` links, pointing them at its bare binary (no sandbox, no Sunbird). Both modules stop this for you. If you only use the package, add the `xdg.dataFile` part from the Usage section.
