@@ -11,6 +11,8 @@
   loaderMode ? "pinned",
   site ? "https://assets.sunbird.tools",
   curl,
+  python3,
+  runCommand,
   gnused,
   coreutils,
 }:
@@ -57,6 +59,14 @@ let
     # Picked up by phoenix's FHS profile and turned into LD_PRELOAD there.
     export SUNBIRD_PRELOAD=$loader
     exec ${phoenixExe} "$@"
+  '';
+
+  # Lock/unlock/toggle the overlay over the local RPC, for compositors without
+  # global shortcuts (bind it to keys there).
+  overlayLock = runCommand "sunbird-overlay-lock" { } ''
+    install -Dm555 ${./sunbird-overlay-lock.py} $out/bin/sunbird-overlay-lock
+    substituteInPlace $out/bin/sunbird-overlay-lock \
+      --replace-fail '#!/usr/bin/env python3' '#!${python3.interpreter} -I'
   '';
 
   gateOnly = writeShellScriptBin "sunbird-gate-only" ''
@@ -113,6 +123,7 @@ symlinkJoin {
   paths = desktopItems ++ [
     launcher
     gateOnly
+    overlayLock
     phoenix
   ];
   passthru = {

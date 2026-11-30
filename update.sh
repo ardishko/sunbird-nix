@@ -24,7 +24,7 @@ html=$(curl -fsSL --proto =https "$page")
 read -r build url hex < <(printf %s "$html" | python3 -I -c '
 import re, sys
 s = sys.stdin.read()
-m = re.search(r"https://dl\.redeem\.saarland/desktop/(\d+)/linux-x64\.AppImage", s)
+m = re.search(r"https://dl\.redeem\.saarland/desktop/([0-9A-Za-z]+)/linux-x64\.AppImage", s)
 if not m:
     sys.exit("no linux-x64 AppImage link on the page")
 h = re.search(r"\b[0-9a-f]{64}\b", s[m.end():m.end() + 2000])
@@ -39,7 +39,10 @@ loader_ver=$(curl -fsSL --proto =https "$site/version.json" | jq -er .loader)
 short=${loader_ver##*-}
 [[ $short =~ ^[0-9a-f]{7,40}$ ]] || { echo "unexpected loader version: $loader_ver" >&2; exit 1; }
 
-if [ "$loader_ver" = "$(jq -r .loader.version sources.json)" ]; then
+pinned_ver=$(jq -r .loader.version sources.json)
+site_ver=$loader_ver
+if [ "$loader_ver" = "$pinned_ver" ] || [ "$(jq -r '.loader.site // empty' sources.json)" = "$loader_ver" ]; then
+  loader_ver=$pinned_ver
   rev=$(jq -r .loader.rev sources.json)
   src_hash=$(jq -r .loader.hash sources.json)
   cargo_hash=$(jq -r .loader.cargoHash sources.json)
@@ -49,10 +52,23 @@ else
   trap 'rm -rf "$tmp"' EXIT
   git -C "$tmp" init -q
   git -C "$tmp" fetch -q --filter=blob:none --depth 500 "$repo" HEAD
-  rev=$(git -C "$tmp" rev-parse --verify "$short^{commit}")
   # Same version string upstream's build.rs derives from the commit.
-  stamp=$(TZ=UTC0 git -C "$tmp" log -1 --format=%cd-%h --date=format-local:%Y.%m.%d.%H%M "$rev")
-  [ "$stamp" = "$loader_ver" ] || { echo "commit $rev stamps as $stamp, site says $loader_ver" >&2; exit 1; }
+  stamp_of() { TZ=UTC0 git -C "$tmp" log -1 --format=%cd-%h --date=format-local:%Y.%m.%d.%H%M "$1"; }
+  if rev=$(git -C "$tmp" rev-parse -q --verify "$short^{commit}"); then
+    stamp=$(stamp_of "$rev")
+    [ "$stamp" = "$loader_ver" ] || { echo "commit $rev stamps as $stamp, site says $loader_ver" >&2; exit 1; }
+  else
+    # Upstream sometimes builds the site from a commit and pushes it re-committed
+    # (rebase/amend): same author date, new hash and committer date. Take the
+    # pushed commit whose author date matches the site's stamp.
+    want=${loader_ver%-*}
+    rev=$(TZ=UTC0 git -C "$tmp" log --format='%H %ad' --date=format-local:%Y.%m.%d.%H%M FETCH_HEAD |
+      awk -v w="$want" '$2 == w { print $1; exit }')
+    [ -n "$rev" ] || { echo "site loader $loader_ver: commit $short is not on the default branch and no commit there has that author date" >&2; exit 1; }
+    stamp=$(stamp_of "$rev")
+    echo "site commit $short not pushed; using $rev (same author date), stamped $stamp" >&2
+    loader_ver=$stamp
+  fi
 
   src_hash=$(nix flake prefetch --json "github:sunbird-tools/sunbird/$rev" | jq -r .hash)
 
@@ -72,7 +88,8 @@ fi
 new=$(jq -n \
   --arg pv "$build" --arg pu "$url" --arg ph "$phoenix_hash" \
   --arg lv "$loader_ver" --arg lr "$rev" --arg lh "$src_hash" --arg lc "$cargo_hash" \
-  '{phoenix: {version: $pv, url: $pu, hash: $ph}, loader: {version: $lv, rev: $lr, hash: $lh, cargoHash: $lc}}')
+  --arg ls "$site_ver" \
+  '{phoenix: {version: $pv, url: $pu, hash: $ph}, loader: ({version: $lv, rev: $lr, hash: $lh, cargoHash: $lc} + (if $ls != $lv then {site: $ls} else {} end))}')
 
 if [ "$new" = "$(jq . sources.json)" ]; then
   echo unchanged

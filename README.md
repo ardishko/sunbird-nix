@@ -8,7 +8,7 @@ Phoenix (desktop build 2233, AppImage) wrapped with `appimageTools`, plus the Su
 | --- | --- |
 | `packages.phoenix` | Plain client, `bin/phoenix` |
 | `packages.sunbird-loader` | `libphoenix.so`, built from source at a pinned commit |
-| `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, two desktop entries, loader from the store |
+| `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, `bin/sunbird-overlay-lock`, two desktop entries, loader from the store |
 | `packages.sunbird-mutable` | Same, but self-updates the loader into `$XDG_DATA_HOME/sunbird` like upstream, store copy as offline fallback |
 | `nixosModules.default` | `programs.sunbird.enable` / `.package` |
 | `homeManagerModules.default` | Same for Home Manager, plus `programs.sunbird.defaultLinkHandler` |
@@ -51,6 +51,16 @@ in
 ```
 
 Quick test: `nix run .` (Sunbird) / `nix run .#gate-only` / `nix run .#phoenix`.
+
+## Overlay without global shortcuts
+
+If your compositor has no global-shortcuts portal, bind these to keys in its config instead:
+
+```sh
+sunbird-overlay-lock unlock   # or: lock, toggle, watch
+```
+
+It talks to the client's local RPC socket and targets the game the overlay last opened for (pass a PID as a second argument to pick one). The handshake needs an application ID; a default is built in and `SUNBIRD_RPC_CLIENT_ID` overrides it. `toggle` asks the client for the overlay's current state first, so closing it with Esc or a click doesn't put it out of step; if the client reports nothing, it falls back to the last state it set itself. `sunbird-overlay-lock watch` prints the overlay events the client sends.
 
 ## How the preload works
 
