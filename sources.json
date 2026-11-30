@@ -16,8 +16,8 @@
     }
   },
   "toggler": {
-    "version": "0.1.0",
-    "url": "https://github.com/ardishko/phoenix-overlay-toggler/releases/download/v0.1.0/phoenix-overlay-toggler-x86_64-linux",
-    "hash": "sha256-1l29KxG3W/nlErFrOM47V3dPTs1WNLT15bz95gAdVNU="
+    "version": "0.1.1",
+    "url": "https://github.com/ardishko/phoenix-overlay-toggler/releases/download/v0.1.1/phoenix-overlay-toggler-x86_64-linux",
+    "hash": "sha256-2d0uLjS+FP4R7FXje2lcXbeVyTewvwiZn3Zrx5pSW1Y="
   }
 }
