@@ -2,82 +2,117 @@
 
 Phoenix (desktop build 2233, AppImage) wrapped with `appimageTools`, plus the Sunbird loader preloaded the same way upstream's `sunbird-linux.sh` does it. The AppImage itself is never modified.
 
-## Outputs
+## What does this flake contain?
 
-| Output | What it is |
+| packages/modules | Description |
 | --- | --- |
 | `packages.phoenix` | Plain client, `bin/phoenix` |
 | `packages.sunbird-loader` | `libphoenix.so`, built from source at a pinned commit |
+| `packages.sunbird-overlay-lock` | `bin/sunbird-overlay-lock`, overlay lock/unlock for key bindings (see below), built from `packages/sunbird-overlay-lock` |
 | `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, `bin/sunbird-overlay-lock`, two desktop entries, loader from the store |
 | `packages.sunbird-mutable` | Same, but self-updates the loader into `$XDG_DATA_HOME/sunbird` like upstream, store copy as offline fallback |
-| `nixosModules.default` | `programs.sunbird.enable` / `.package` |
+| `nixosModules.default` | `programs.sunbird.enable` / `.package`, `programs.sunbird.overlayLock.enable` / `.package` |
 | `homeManagerModules.default` | Same for Home Manager, plus `programs.sunbird.defaultLinkHandler` |
 | `overlays.default` | Adds all of the above to `pkgs` |
 
-## Use
+## Usage
 
 ```nix
-# flake.nix of your system config
+# flake.nix
 inputs.phoenix.url = "git+https://github.com/ardishko/sunbird-nix";
-
-# in a NixOS module
+```
+in a NixOS module:
+```nix
 imports = [ inputs.phoenix.nixosModules.default ];
-programs.sunbird.enable = true;
-# programs.sunbird.package = inputs.phoenix.packages.x86_64-linux.sunbird-mutable;
+programs.sunbird = {
+  enable = true;
+  # package = inputs.phoenix.packages.x86_64-linux.sunbird-mutable;
+  # overlayLock = true; # if your wayland compositor doesnt have the global shortcuts portal 
+  };
 ```
 
-Or per user with Home Manager:
-
+or in Home Manager:
 ```nix
 imports = [ inputs.phoenix.homeManagerModules.default ];
-programs.sunbird.enable = true;
-# programs.sunbird.defaultLinkHandler = true;  # needs xdg.mimeApps.enable = true
+programs.sunbird = {
+  enable = true;
+  # defaultLinkHandler = true;  # needs xdg.mimeApps.enable = true
+  # overlayLock = true; # if your wayland compositor doesnt have the global shortcuts portal 
+  };
 ```
 
 Or just the package, without a module. Add the second part too, or the client takes over link handling again (see Known limits):
 
 ```nix
 { inputs, pkgs, ... }:
-let
-  sunbird = inputs.phoenix.packages.${pkgs.system}.sunbird;
-in
 {
-  home.packages = [ sunbird ];
-  xdg.dataFile."applications/${sunbird.urlHandler}" = {
-    source = "${sunbird}/share/applications/${sunbird.urlHandler}";
+  home.packages = [ inputs.phoenix.packages.${pkgs.stdenv.hostPlatform.system}.sunbird ];
+  xdg.dataFile."applications/com.discord.libdiscord.url-handler.desktop" = {
+    source = "${inputs.phoenix.packages.${pkgs.stdenv.hostPlatform.system}.sunbird}/share/applications/com.discord.libdiscord.url-handler.desktop";
     force = true;
   };
 }
 ```
 
-Quick test: `nix run .` (Sunbird) / `nix run .#gate-only` / `nix run .#phoenix`.
+To try it without installing anything:
+
+```sh
+nix run github:ardishko/sunbird-nix              # Sunbird
+nix run github:ardishko/sunbird-nix#gate-only    # access gate only, no plugins
+nix run github:ardishko/sunbird-nix#phoenix      # the plain client
+```
+
+If flakes aren't enabled on your system, add `--extra-experimental-features 'nix-command flakes'`.
 
 ## Overlay without global shortcuts
 
-If your compositor has no global-shortcuts portal, bind these to keys in its config instead:
+If your compositor has no global-shortcuts portal, bind these commands to keys in your compositor/window manager's config instead:
 
-```sh
-sunbird-overlay-lock unlock   # or: lock, toggle, watch
+```
+sunbird-overlay-lock toggle
 ```
 
-It talks to the client's local RPC socket and targets the game the overlay last opened for (pass a PID as a second argument to pick one). The handshake needs an application ID; a default is built in and `SUNBIRD_RPC_CLIENT_ID` overrides it. `toggle` asks the client for the overlay's current state first, so closing it with Esc or a click doesn't put it out of step; if the client reports nothing, it falls back to the last state it set itself. `sunbird-overlay-lock watch` prints the overlay events the client sends.
+(This requires you also have `programs.sunbird.enable = true` and `programs.sunbird.overlayLock = true` set)
 
-## How the preload works
+Keep in mind that this feature relies on the `sunbird-overlay-lock` project, seperate from this repository.
 
-`sunbird` exports `SUNBIRD_PRELOAD=<loader>` and `SUNBIRD_GATE_ONLY=1` for the gate-only entry, then runs `phoenix`. The FHS env's `/etc/profile` turns `SUNBIRD_PRELOAD` into `LD_PRELOAD` inside the bubblewrap sandbox, so the loader is not injected into bwrap or the outer wrapper. The sandbox also provides what the loader calls at runtime: `libcurl.so.4`, python3 + PyGObject + Ayatana AppIndicator (tray), zenity/kdialog (plugin file picker), wl-copy/xclip/xsel, notify-send, xdg-open.
 
-## Updating
+## Updating (for fork maintainers)
 
 Nothing binary lives in this repo. `sources.json` holds URLs, a commit and hashes; at build time Nix downloads the AppImage and builds the loader from source.
 
 ```sh
-./update.sh   # scrape sunbird.tools + version.json, rewrite sources.json if anything changed
+./update.sh   # scrapes sunbird.tools + version.json, rewrite sources.json if anything changed
 ```
 
 - Phoenix: build number, URL and SHA-256 come from the sunbird.tools page. The file itself comes from a separate mirror, so Nix checks one source against the other.
+
 - Loader: built from source. `version.json` names each release as `<UTC date>-<short commit>`; the script pins that commit plus the source and dependency hashes. A commit never changes, so the pin keeps building after upstream releases again.
 
-`.github/workflows/update.yml` runs this every 2 hours, verifies by fetching through Nix, and opens a PR touching only `sources.json`.
+- `.github/workflows/update.yml` runs this every 2 hours, verifies by fetching through Nix, and opens a PR touching only `sources.json`.
+
+## How the preload works
+
+The loader (`libphoenix.so`) gets into the client through `LD_PRELOAD`, like with upstream's `sunbird-linux.sh`. What differs is where that variable is set:
+
+1. `sunbird` picks the loader: the copy in the Nix store, or with `sunbird-mutable`, a self-updating copy in `$XDG_DATA_HOME/sunbird` (the store copy is the offline fallback).
+2. It passes the loader's path on as `SUNBIRD_PRELOAD` and starts `phoenix`. `sunbird-gate-only` also sets `SUNBIRD_GATE_ONLY=1`: access gate only, no plugins.
+3. `phoenix` runs the AppImage in a bubblewrap sandbox. Right before the client starts, the sandbox's `/etc/profile` moves `SUNBIRD_PRELOAD` into `LD_PRELOAD`.
+
+Because `LD_PRELOAD` is only set inside the sandbox, the loader is loaded into the client and nothing else: not into bubblewrap, and not into the scripts that start it.
+
+The sandbox also contains what the loader uses at runtime:
+
+| For | Provided by |
+| --- | --- |
+| Network requests | `libcurl.so.4` |
+| Tray icon | Python 3 with PyGObject and Ayatana AppIndicator |
+| Plugin file picker | zenity or kdialog |
+| Clipboard | wl-copy, xclip, xsel |
+| Notifications | notify-send |
+| Opening links | xdg-open |
+
+For the client itself, it adds libva (hardware video decoding) and PipeWire (screen sharing on Wayland).
 
 ## Known limits
 

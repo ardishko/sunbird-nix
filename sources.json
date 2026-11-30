@@ -1,13 +1,18 @@
 {
   "phoenix": {
-    "version": "2233",
-    "url": "https://dl.redeem.saarland/desktop/2233/linux-x64.AppImage",
-    "hash": "sha256-c4CO5T2i7w3JhFcYQL7A7TMR+p4u8SNsoBxc2C9Vmr4="
+    "version": "gbd95647",
+    "url": "https://dl.redeem.saarland/desktop/gbd95647/linux-x64.AppImage",
+    "hash": "sha256-jEy1dz406NXFEW2OghzMUebBl4Y2cE8hQ2AGNhQrBZw="
   },
   "loader": {
-    "version": "2026.11.26.2140-47990f4",
-    "rev": "47990f4edddaf0004d2ad69a92ab537df172a360",
-    "hash": "sha256-v4DHYcFlSkLtad7aMpQgo4EeOqpdOKxBrflT2SP1RyQ=",
-    "cargoHash": "sha256-zvsr8LAnZhCTQlgNPgoENyDXtcV8hKPu9s8Ry888xbE="
+    "version": "2026.11.28.2341-3e3598c",
+    "rev": "3e3598cf91cc7405e56c89b59e3ad6e54b4dcd38",
+    "hash": "sha256-vnMM1fEiAa1S2mTnK9t6FXy4Dg5D4VYIWQRvVvhty3c=",
+    "cargoHash": "sha256-NwyEvUJORa7IHYeKodyop7IabGYtGGUBbDefUMTyUSI=",
+    "site": "2026.11.28.2235-23fa1ac",
+    "sunhook": {
+      "rev": "21aacda5e0937dc01a8055198ceb037ec11fa052",
+      "hash": "sha256-1LAUT+sOabGX9kKrscrE06UUnwGAX41mUAOOI6S4ZHo="
+    }
   }
 }

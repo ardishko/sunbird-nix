@@ -1,4 +1,4 @@
 result
 result-*
 *.AppImage
-__pycache__/
+target/

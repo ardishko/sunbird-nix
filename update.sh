@@ -63,7 +63,7 @@ else
     # pushed commit whose author date matches the site's stamp.
     want=${loader_ver%-*}
     rev=$(TZ=UTC0 git -C "$tmp" log --format='%H %ad' --date=format-local:%Y.%m.%d.%H%M FETCH_HEAD |
-      awk -v w="$want" '$2 == w { print $1; exit }')
+      awk -v w="$want" '$2 == w && !f { print $1; f = 1 }')
     [ -n "$rev" ] || { echo "site loader $loader_ver: commit $short is not on the default branch and no commit there has that author date" >&2; exit 1; }
     stamp=$(stamp_of "$rev")
     echo "site commit $short not pushed; using $rev (same author date), stamped $stamp" >&2
@@ -85,11 +85,29 @@ else
   [ -n "$cargo_hash" ] || { echo "could not determine cargoHash" >&2; exit 1; }
 fi
 
+# --- sunhook (git dependency of the loader) -----------------------------------
+# sunhook-sys compiles C++ from elsewhere in its repository, which cargo vendoring
+# drops, so the package fetches that repository at the commit Cargo.lock names.
+lock=$(curl -fsSL --proto =https "https://raw.githubusercontent.com/sunbird-tools/sunbird/$rev/Cargo.lock")
+sunhook_rev=$(printf '%s\n' "$lock" | awk -F'#' '
+  /^source = "git\+https:\/\/github\.com\/sunbird-tools\/sunhook#/ && !r { r = substr($2, 1, 40) }
+  END { print r }')
+sunhook_hash=
+if [ -n "$sunhook_rev" ]; then
+  if [ "$sunhook_rev" = "$(jq -r '.loader.sunhook.rev // empty' sources.json)" ]; then
+    sunhook_hash=$(jq -r .loader.sunhook.hash sources.json)
+  else
+    sunhook_hash=$(nix flake prefetch --json "github:sunbird-tools/sunhook/$sunhook_rev" | jq -r .hash)
+  fi
+fi
+
 new=$(jq -n \
   --arg pv "$build" --arg pu "$url" --arg ph "$phoenix_hash" \
   --arg lv "$loader_ver" --arg lr "$rev" --arg lh "$src_hash" --arg lc "$cargo_hash" \
-  --arg ls "$site_ver" \
-  '{phoenix: {version: $pv, url: $pu, hash: $ph}, loader: ({version: $lv, rev: $lr, hash: $lh, cargoHash: $lc} + (if $ls != $lv then {site: $ls} else {} end))}')
+  --arg ls "$site_ver" --arg sr "$sunhook_rev" --arg sh "$sunhook_hash" \
+  '{phoenix: {version: $pv, url: $pu, hash: $ph}, loader: ({version: $lv, rev: $lr, hash: $lh, cargoHash: $lc}
+    + (if $ls != $lv then {site: $ls} else {} end)
+    + (if $sr != "" then {sunhook: {rev: $sr, hash: $sh}} else {} end))}')
 
 if [ "$new" = "$(jq . sources.json)" ]; then
   echo unchanged

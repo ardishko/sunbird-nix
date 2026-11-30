@@ -1,6 +1,7 @@
 {
   lib,
   rustPlatform,
+  clang,
   fetchFromGitHub,
   sources,
 }:
@@ -8,6 +9,14 @@
 # Built from source, pinned to a commit. Upstream serves its prebuilt loader from
 # one URL that it overwrites on every release, so a pinned hash of that file breaks
 # as soon as they push; a commit never changes.
+let
+  # Same commit as sunhook-sys in the loader's Cargo.lock; update.sh keeps them in step.
+  sunhook = fetchFromGitHub {
+    owner = "sunbird-tools";
+    repo = "sunhook";
+    inherit (sources.loader.sunhook) rev hash;
+  };
+in
 rustPlatform.buildRustPackage {
   pname = "sunbird-loader";
   inherit (sources.loader) version;
@@ -26,7 +35,18 @@ rustPlatform.buildRustPackage {
   postPatch = ''
     substituteInPlace crates/runtime/build.rs \
       --replace-fail '.unwrap_or_else(|| "0".to_owned())' '.unwrap_or_else(|| "${sources.loader.version}".to_owned())'
+  ''
+  + lib.optionalString (sources.loader ? sunhook) ''
+    # sunhook-sys (a git dependency) builds C++ from ../../shadowhook in its own
+    # repository, but cargo vendoring keeps only the crate's directory. Put the
+    # repository's shadowhook tree where that relative path lands: the vendor root.
+    # Done here because cargoSetupPostPatchHook unsets $cargoDepsCopy right after.
+    ln -sfn ${sunhook}/shadowhook "$cargoDepsCopy/shadowhook"
   '';
+
+  # sunhook-sys asks for clang by name on Linux (gcc would turn its 16-byte
+  # instruction write into a libatomic call).
+  nativeBuildInputs = lib.optional (sources.loader ? sunhook) clang;
 
   cargoBuildFlags = [
     "-p"
