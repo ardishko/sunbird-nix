@@ -1,9 +1,9 @@
 name: update sources
 
-# Checks sunbird.tools and assets.sunbird.tools for a new Phoenix build or
-# loader, and GitHub for a new phoenix-overlay-toggler release, verifies the
-# hashes by fetching through Nix, and opens a PR that changes sources.json only.
-# No binaries are committed or uploaded.
+# Checks assets.sunbird.tools for the Discord build Sunbird supports, and GitHub
+# for a new Sunbird or phoenix-overlay-toggler release, verifies the hashes by
+# fetching through Nix, and opens a PR that changes sources.json only. No
+# binaries are committed or uploaded.
 
 on:
   schedule:
@@ -32,7 +32,7 @@ jobs:
       - name: Refresh sources.json
         id: update
         run: |
-          out=$(nix shell nixpkgs#curl nixpkgs#jq nixpkgs#python3 -c bash ./update.sh)
+          out=$(nix shell nixpkgs#curl nixpkgs#jq -c bash ./update.sh)
           echo "$out"
           {
             echo 'summary<<EOF'
@@ -50,8 +50,8 @@ jobs:
             } >>"$GITHUB_OUTPUT"
           fi
 
-      # Fetching through Nix checks the files against the new hashes. The
-      # AppImage (~390 MB) is only downloaded when the Phoenix build changed.
+      # Fetching through Nix checks the files against the new hashes. Discord's
+      # package (~350 MB) is only downloaded when the Phoenix build changed.
       - name: Verify
         if: steps.update.outputs.changed == 'true'
         run: |
@@ -70,13 +70,13 @@ jobs:
           commit-message: "sources: phoenix ${{ steps.update.outputs.phoenix }}, loader ${{ steps.update.outputs.loader }}, toggler ${{ steps.update.outputs.toggler }}"
           title: "sources: phoenix ${{ steps.update.outputs.phoenix }}, loader ${{ steps.update.outputs.loader }}, toggler ${{ steps.update.outputs.toggler }}"
           body: |
-            Automated bump from sunbird.tools and the phoenix-overlay-toggler releases.
+            Automated bump from Sunbird's site and releases, and the phoenix-overlay-toggler releases.
 
             ```
             ${{ steps.update.outputs.summary }}
             ```
 
-            - Phoenix hash is the one listed on sunbird.tools; Nix verified the mirror's file against it.
-            - Loader hash is trust-on-first-use (Sunbird publishes none).
+            - Phoenix is Discord's own package from Discord's CDN; Nix verified it against the SHA-256 Sunbird publishes.
+            - Loader is the file on Sunbird's GitHub release, checked against the CRC Sunbird's site lists.
             - Toggler hash is Nix's own, computed from the release's binary.
           add-paths: sources.json

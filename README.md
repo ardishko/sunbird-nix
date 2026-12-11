@@ -1,13 +1,13 @@
 # phoenix-flake
 
-Phoenix (the desktop AppImage) wrapped with `appimageTools`, plus the Sunbird loader preloaded the same way upstream's `sunbird-linux.sh` does it. The AppImage itself is never modified.
+Phoenix, Discord's new desktop client, straight from Discord's own CDN, plus the Sunbird loader preloaded the same way upstream's `sunbird-linux.sh` does it. Neither is modified, and nothing gets compiled.
 
 ## What does this flake contain?
 
 | packages/modules | Description |
 | --- | --- |
-| `packages.phoenix` | Plain client, `bin/phoenix` |
-| `packages.sunbird-loader` | `libphoenix.so`, built from source at a pinned commit |
+| `packages.phoenix` | Plain client, `bin/phoenix`: the Discord build Sunbird supports, from Discord's CDN |
+| `packages.sunbird-loader` | `libphoenix.so`, upstream's own build from Sunbird's GitHub releases |
 | `packages.phoenix-overlay-toggler` | `bin/phoenix-overlay-toggler`, overlay lock/unlock for key bindings (see below), prebuilt static binary from [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler) |
 | `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, two desktop entries, loader from the store |
 | `packages.sunbird-mutable` | Same, but self-updates the loader into `$XDG_DATA_HOME/sunbird` like upstream, store copy as offline fallback |
@@ -79,21 +79,21 @@ Keep in mind that this feature relies on the [phoenix-overlay-toggler](https://g
 
 ## Updating (for fork maintainers)
 
-Nothing binary lives in this repo. `sources.json` holds URLs, a commit and hashes; at build time Nix downloads the AppImage and the toggler's release binary, and builds the loader from source.
+Nothing binary lives in this repo. `sources.json` holds URLs and hashes; at build time Nix downloads Discord's package, Sunbird's loader and the toggler's binary. Nothing gets compiled.
 
 ```sh
-./update.sh   # scrapes sunbird.tools + version.json, checks the toggler's latest release, rewrites sources.json if anything changed
+./update.sh   # reads Sunbird's discord.json + version.json, checks the latest Sunbird and toggler releases, rewrites sources.json if anything changed
 ```
 
-- Phoenix: build number, URL and SHA-256 come from the sunbird.tools page. The file itself comes from a separate mirror, so Nix checks one source against the other.
+- Phoenix: the Discord build Sunbird supports, from `assets.sunbird.tools/discord.json`. It's Discord's own package on Discord's CDN, and its SHA-256 comes from Sunbird.
 
-- Loader: built from source. `version.json` names each release as `<UTC date>-<short commit>`; the script pins that commit plus the source and dependency hashes. A commit never changes, so the pin keeps building after upstream releases again.
+- Loader: the `libphoenix-linux-x86_64.so` Sunbird attaches to its latest GitHub release. The script checks it against the CRC in Sunbird's `version.json`, so the loader always matches the Discord build above. A release's files never change, so the pin keeps working after Sunbird releases again.
 
 - Toggler: the latest release of [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler). Its CI builds a static binary for each release, and Nix installs that as is, so nothing gets compiled.
 
 - `.github/workflows/update.yml` runs this every 30 minutes, verifies by fetching through Nix, and opens a PR touching only `sources.json`.
 
-- `tests/fake-appimage.nix` stands in for the AppImage, so you can check the sandbox environment and the preload without downloading the real one.
+- `tests/fake-phoenix.nix` stands in for Discord's package, so you can check the sandbox environment and the preload without downloading the real one.
 
 ## How the preload works
 
@@ -101,7 +101,7 @@ The loader (`libphoenix.so`) gets into the client through `LD_PRELOAD`, like wit
 
 1. `sunbird` picks the loader: the copy in the Nix store, or with `sunbird-mutable`, a self-updating copy in `$XDG_DATA_HOME/sunbird` (the store copy is the offline fallback).
 2. It passes the loader's path on as `SUNBIRD_PRELOAD` and starts `phoenix`. `sunbird-gate-only` also sets `SUNBIRD_GATE_ONLY=1`: access gate only, no plugins.
-3. `phoenix` runs the AppImage in a bubblewrap sandbox. Right before the client starts, the sandbox's `/etc/profile` moves `SUNBIRD_PRELOAD` into `LD_PRELOAD`.
+3. `phoenix` runs the client in a bubblewrap sandbox, the same one `appimageTools` gives AppImages. Right before the client starts, the sandbox's `/etc/profile` moves `SUNBIRD_PRELOAD` into `LD_PRELOAD`.
 
 Because `LD_PRELOAD` is only set inside the sandbox, the loader is loaded into the client and nothing else: not into bubblewrap, and not into the scripts that start it.
 
@@ -121,6 +121,7 @@ For the client itself, it adds libva (hardware video decoding) and PipeWire (scr
 ## Known limits
 
 - New Phoenix builds and Sunbird releases only reach you once `update.sh` (or the bot's PR) picks them up. Until then you stay on the previous version, which keeps working.
+- Phoenix is the build Sunbird supports, which can be a bit older than Discord's newest. Discord's own updater can't replace it either, since it lives in the read-only Nix store.
 - Upstream's launcher closes a Phoenix that's already running without Sunbird. This one doesn't, so quit the plain client first.
 - "Apply Updates" inside Sunbird can't update the loader in the `sunbird` package, since it lives in the read-only Nix store. Use `sunbird-mutable` if you want that.
 - Every time it starts, the client tries to make itself the handler for `discord://` links, pointing them at its bare binary (no sandbox, no Sunbird). Both modules stop this for you. If you only use the package, add the `xdg.dataFile` part from the Usage section.

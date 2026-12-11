@@ -9,7 +9,7 @@
       system = "x86_64-linux"; # Phoenix only ships linux-x64
       pkgs = import nixpkgs {
         inherit system;
-        config.allowUnfree = true; # Phoenix and the Sunbird loader are unfree binaries
+        config.allowUnfree = true; # Phoenix is unfree
       };
       sources = builtins.fromJSON (builtins.readFile ./sources.json);
     in

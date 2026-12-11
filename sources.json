@@ -1,19 +1,13 @@
 {
   "phoenix": {
-    "version": "gbd95647",
-    "url": "https://dl.redeem.saarland/desktop/gbd95647/linux-x64.AppImage",
-    "hash": "sha256-jEy1dz406NXFEW2OghzMUebBl4Y2cE8hQ2AGNhQrBZw="
+    "version": "2.0.100825",
+    "url": "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/2.0.100825/full.distro",
+    "hash": "sha256-DXwvix5nLvluDtKT46Urf/IEvJfuE2pXh/3+V73aVAI="
   },
   "loader": {
-    "version": "2026.11.28.2341-3e3598c",
-    "rev": "3e3598cf91cc7405e56c89b59e3ad6e54b4dcd38",
-    "hash": "sha256-vnMM1fEiAa1S2mTnK9t6FXy4Dg5D4VYIWQRvVvhty3c=",
-    "cargoHash": "sha256-NwyEvUJORa7IHYeKodyop7IabGYtGGUBbDefUMTyUSI=",
-    "site": "2026.11.28.2235-23fa1ac",
-    "sunhook": {
-      "rev": "21aacda5e0937dc01a8055198ceb037ec11fa052",
-      "hash": "sha256-1LAUT+sOabGX9kKrscrE06UUnwGAX41mUAOOI6S4ZHo="
-    }
+    "version": "0.8.1",
+    "url": "https://github.com/sunbird-tools/sunbird/releases/download/v0.8.1/libphoenix-linux-x86_64.so",
+    "hash": "sha256-vwpo/y7fbVGxsEVItaSmar1DZQ8n5QAqVdc65SY+OmU="
   },
   "toggler": {
     "version": "0.1.1",
