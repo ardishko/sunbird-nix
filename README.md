@@ -6,7 +6,7 @@ Phoenix, Discord's new desktop client, straight from Discord's own CDN, plus the
 
 | packages/modules | Description |
 | --- | --- |
-| `packages.phoenix` | Plain client, `bin/phoenix`: the Discord build Sunbird supports, from Discord's CDN |
+| `packages.phoenix` | Plain client, `bin/phoenix`: Discord's latest stable build, from Discord's CDN |
 | `packages.sunbird-loader` | `libphoenix.so`, upstream's own build from Sunbird's GitHub releases |
 | `packages.phoenix-overlay-toggler` | `bin/phoenix-overlay-toggler`, overlay lock/unlock for key bindings (see below), prebuilt static binary from [phoenix-overlay-toggler](https://github.com/ardishko/phoenix-overlay-toggler) |
 | `packages.sunbird` (default) | `bin/sunbird`, `bin/sunbird-gate-only`, two desktop entries, loader from the store |
@@ -82,10 +82,10 @@ Keep in mind that this feature relies on the [phoenix-overlay-toggler](https://g
 Nothing binary lives in this repo. `sources.json` holds URLs and hashes; at build time Nix downloads Discord's package, Sunbird's loader and the toggler's binary. Nothing gets compiled.
 
 ```sh
-./update.sh   # reads Sunbird's discord.json + version.json, checks the latest Sunbird and toggler releases, rewrites sources.json if anything changed
+./update.sh   # reads Discord's stable manifest + Sunbird's version.json, checks the latest Sunbird and toggler releases, rewrites sources.json if anything changed
 ```
 
-- Phoenix: the Discord build Sunbird supports, from `assets.sunbird.tools/discord.json`. It's Discord's own package on Discord's CDN, and its SHA-256 comes from Sunbird.
+- Phoenix: the latest build on Discord's stable channel, from Discord's own distribution manifest, with the SHA-256 it lists. Stable builds don't expire, unlike the development build Sunbird recommends in its `discord.json`.
 
 - Loader: the `libphoenix-linux-x86_64.so` Sunbird attaches to its latest GitHub release. The script checks it against the CRC in Sunbird's `version.json`, so the loader always matches the Discord build above. A release's files never change, so the pin keeps working after Sunbird releases again.
 
@@ -121,7 +121,7 @@ For the client itself, it adds libva (hardware video decoding) and PipeWire (scr
 ## Known limits
 
 - New Phoenix builds and Sunbird releases only reach you once `update.sh` (or the bot's PR) picks them up. Until then you stay on the previous version, which keeps working.
-- Phoenix is the build Sunbird supports, which can be a bit older than Discord's newest. Discord's own updater can't replace it either, since it lives in the read-only Nix store.
+- Phoenix follows Discord's stable channel, which can be newer than the build Sunbird has tested, so a Sunbird feature may occasionally not apply until Sunbird catches up. Discord's own updater can't replace it either, since it lives in the read-only Nix store.
 - Upstream's launcher closes a Phoenix that's already running without Sunbird. This one doesn't, so quit the plain client first.
 - "Apply Updates" inside Sunbird can't update the loader in the `sunbird` package, since it lives in the read-only Nix store. Use `sunbird-mutable` if you want that.
 - Every time it starts, the client tries to make itself the handler for `discord://` links, pointing them at its bare binary (no sandbox, no Sunbird). Both modules stop this for you. If you only use the package, add the `xdg.dataFile` part from the Usage section.

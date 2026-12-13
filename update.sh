@@ -3,12 +3,13 @@
 # Refresh sources.json from upstream. No binaries are stored in the repo, only
 # URLs and hashes; Nix downloads everything at build time and compiles nothing.
 #
-# Phoenix: the Discord build Sunbird supports, from assets.sunbird.tools/discord.json.
-#          It is Discord's own package on Discord's CDN, with the SHA-256 Sunbird
-#          publishes for it. Nothing is downloaded here.
+# Phoenix: the latest build on Discord's stable channel, from Discord's own
+#          distribution manifest, with the SHA-256 it lists. Stable builds don't
+#          expire, unlike the development build Sunbird pins in its discord.json.
+#          Nothing is downloaded here.
 # Loader:  Sunbird's latest GitHub release, whose libphoenix-linux-x86_64.so must
-#          be the loader the site serves next to that build (version.json's CRC).
-#          Downloaded here only to hash a new release.
+#          be the loader its site serves (version.json's CRC). Downloaded here
+#          only to hash a new release.
 # Toggler: the latest release of phoenix-overlay-toggler, whose CI attaches a
 #          static binary. Downloaded here only to hash a new release.
 #
@@ -27,21 +28,22 @@ latest_tag() {
   curl -fsSI --proto =https "$1/releases/latest" | tr -d '\r' | sed -n 's#^location: .*/releases/tag/##Ip'
 }
 
-# --- Phoenix (Discord's package, the build Sunbird supports) -------------------
-distro=$(curl -fsSL --proto =https "$site/discord.json" | jq -ce '.distros["linux-x86_64"]') ||
-  { echo "no linux-x86_64 build in $site/discord.json" >&2; exit 1; }
-phoenix_ver=$(jq -er .version <<<"$distro")
-phoenix_url=$(jq -er .url <<<"$distro")
+# --- Phoenix (Discord's package, latest stable build) --------------------------
+manifest=https://discord.com/api/updates/distributions/phoenix/manifests/latest
+full=$(curl -fsSL --proto =https "$manifest?channel=stable&platform=linux&arch=x64" | jq -ce .full) ||
+  { echo "no stable linux-x64 build in Discord's manifest" >&2; exit 1; }
+phoenix_ver=$(jq -er '.host_version | map(tostring) | join(".")' <<<"$full")
+phoenix_url=$(jq -er .url <<<"$full")
 # Only Discord's own package host, like Sunbird's installer.
 [[ $phoenix_url == https://*.dl2.discordapp.net/distro/phoenix/* ]] ||
   { echo "unexpected Phoenix URL: $phoenix_url" >&2; exit 1; }
-phoenix_hash=$(nix hash convert --hash-algo sha256 --to sri "$(jq -er .sha256 <<<"$distro")")
+phoenix_hash=$(nix hash convert --hash-algo sha256 --to sri "$(jq -er .package_sha256 <<<"$full")")
 
 # --- Sunbird loader (upstream's build, from its GitHub release) -----------------
 versions=$(curl -fsSL --proto =https "$site/version.json")
 # discord_loaders maps builds the newest loader no longer runs on to older ones.
 if jq -e --arg b "$phoenix_ver" '.discord_loaders[$b]' <<<"$versions" >/dev/null; then
-  echo "Sunbird's newest loader doesn't run on its own recommended build $phoenix_ver" >&2
+  echo "Sunbird's newest loader doesn't run on Discord $phoenix_ver" >&2
   exit 1
 fi
 tag=$(latest_tag "$repo")

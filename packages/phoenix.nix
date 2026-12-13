@@ -95,6 +95,7 @@ buildFHSEnv (
         gst_all_1.gst-plugins-base
         gst_all_1.gst-plugins-good
         gst_all_1.gst-libav
+        glib-networking # TLS for HTTPS video
       ]);
 
     runScript = "${contents}/bin/discord-phoenix";
@@ -104,7 +105,8 @@ buildFHSEnv (
     # preloaded in here, not into bwrap or the outer wrapper.
     profile = ''
       export GI_TYPELIB_PATH=/usr/lib/girepository-1.0''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}
-      export GST_PLUGIN_SYSTEM_PATH_1_0=/usr/lib/gstreamer-1.0''${GST_PLUGIN_SYSTEM_PATH_1_0:+:$GST_PLUGIN_SYSTEM_PATH_1_0}
+      export GIO_EXTRA_MODULES=/usr/lib64/gio/modules''${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}
+      export GST_PLUGIN_SYSTEM_PATH_1_0=/usr/lib64/gstreamer-1.0''${GST_PLUGIN_SYSTEM_PATH_1_0:+:$GST_PLUGIN_SYSTEM_PATH_1_0}
       if [ -n "''${SUNBIRD_PRELOAD:-}" ]; then
         export LD_PRELOAD="$SUNBIRD_PRELOAD''${LD_PRELOAD:+:$LD_PRELOAD}"
         unset SUNBIRD_PRELOAD
