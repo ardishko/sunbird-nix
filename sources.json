@@ -1,13 +1,13 @@
 {
   "phoenix": {
-    "version": "2.0.100825",
-    "url": "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/2.0.100825/full.distro",
-    "hash": "sha256-DXwvix5nLvluDtKT46Urf/IEvJfuE2pXh/3+V73aVAI="
+    "version": "2.0.101321",
+    "url": "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101321/full.distro",
+    "hash": "sha256-UMvHljG9H0JvAbd1MzwMLVeapOVlwifYu7X+OMYShXc="
   },
   "loader": {
-    "version": "0.8.1",
-    "url": "https://github.com/sunbird-tools/sunbird/releases/download/v0.8.1/libphoenix-linux-x86_64.so",
-    "hash": "sha256-vwpo/y7fbVGxsEVItaSmar1DZQ8n5QAqVdc65SY+OmU="
+    "version": "0.8.2",
+    "url": "https://github.com/sunbird-tools/sunbird/releases/download/v0.8.2/libphoenix-linux-x86_64.so",
+    "hash": "sha256-0NM9h9K96VBOuFgEIo6bkCXHTLNuIVsXlbWBk7rrmrg="
   },
   "toggler": {
     "version": "0.1.1",
