@@ -5,9 +5,9 @@
     "hash": "sha256-XAfeyagvi1UQsdkOlftxzgU7LABnoKeyPztHaPYBpGs="
   },
   "loader": {
-    "version": "0.8.7",
-    "url": "https://github.com/sunbird-tools/sunbird/releases/download/v0.8.7/libphoenix-linux-x86_64.so",
-    "hash": "sha256-1jDMrnetupFr+vohsyFXzsV6aSYYzQ1JDnBsc3xcq5w="
+    "version": "0.9.0",
+    "url": "https://github.com/sunbird-tools/sunbird/releases/download/v0.9.0/libphoenix-linux-x86_64.so",
+    "hash": "sha256-Z8zySXKLIIvU+FtXBbRO7EF5gGkXdnbZAnjcdCn6F6A="
   },
   "toggler": {
     "version": "0.1.1",
